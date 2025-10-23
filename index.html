@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>STABILIZER — Offline 3D Earth</title>
+
+  <style>
+    html, body {
+      height: 100%;
+      margin: 0;
+      background: #000;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      color: #fff;
+    }
+
+    #container {
+      width: 100vw;
+      height: 100vh;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Simple UI panel */
+    #ui {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      z-index: 30;
+      background: rgba(0,0,0,0.45);
+      border-radius: 8px;
+      padding: 10px 12px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.6);
+      min-width: 160px;
+    }
+
+    #ui .label { font-size: 13px; color: #ddd; display:block; margin-bottom:6px; }
+    #countryName { font-weight: 700; color: #ffd700; } /* show golden label color */
+    #ui button {
+      margin-top: 8px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: none;
+      background: #333;
+      color: #fff;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    #ui button:hover { background: #444; }
+
+    /* small hint at bottom */
+    #hint {
+      position: absolute;
+      left: 12px;
+      bottom: 12px;
+      z-index: 20;
+      color: rgba(255,255,255,0.7);
+      font-size: 12px;
+      background: rgba(0,0,0,0.25);
+      padding: 6px 10px;
+      border-radius: 6px;
+    }
+  </style>
+</head>
+<body>
+  <div id="container"></div>
+
+  <!-- UI overlay -->
+  <div id="ui" aria-live="polite">
+    <span class="label">Highlighted country:</span>
+    <div id="countryName">—</div>
+    <button id="resetBtn" type="button">Reset Highlight</button>
+  </div>
+
+  <div id="hint">Drag to rotate • Scroll to zoom • Double-click to pause/resume</div>
+
+  <!-- === Local libraries (must exist under libs/) === -->
+  <script src="libs/three.min.js"></script>
+  <script src="libs/OrbitControls.js"></script>
+
+  <!-- If you want to pre-set the logged-in user's country from server-side (PHP example), insert it BEFORE loading earth.js.
+       Example (uncomment and render from PHP):
+       <script>window.currentUserCountry = "<?php // echo $_SESSION['user_country_iso2']; ?>";</script>
+  -->
+  <!-- Example hardcoded for local testing (remove or override with PHP in production) -->
+  <script>
+    // Remove or replace this during production.
+    // window.currentUserCountry = "NG"; // example: Nigeria
+  </script>
+
+  <!-- Main globe logic (the earth.js you have in /js/) -->
+  <script src="js/earth.js"></script>
+
+  <!-- Small glue: connect UI to earth functions -->
+  <script>
+    // Reset button wired to clear highlight function
+    document.getElementById('resetBtn').addEventListener('click', function () {
+      if (typeof window.clearCountryHighlight === 'function') {
+        window.clearCountryHighlight();
+      } else {
+        // fallback: hide label
+        document.getElementById('countryName').innerText = '—';
+      }
+    });
+
+    // If server injected the user's country before earth.js ran, ensure highlight runs.
+    // Some earth.js versions call highlight on load; this ensures a call either way.
+    window.addEventListener('load', function () {
+      if (window.currentUserCountry && typeof window.highlightCountry === 'function') {
+        try {
+          window.highlightCountry(window.currentUserCountry);
+        } catch (e) {
+          console.warn('highlightCountry failed:', e);
+        }
+      }
+    });
+
+    // If highlightCountry updates UI label itself, it will set #countryName.
+    // Otherwise set it here as a friendly fallback when highlightCountry is called.
+    (function () {
+      const orig = window.highlightCountry;
+      if (typeof orig === 'function') {
+        window.highlightCountry = function (iso) {
+          document.getElementById('countryName').innerText = (iso || '—').toUpperCase();
+          return orig(iso);
+        };
+      } else {
+        // provide a simple stub if not present to update label
+        window.highlightCountry = function (iso) {
+          document.getElementById('countryName').innerText = (iso || '—').toUpperCase();
+        };
+      }
+    })();
+  </script>
+
+  <!-- === Quick server integration example (PHP) ===
+       Put the following in the PHP page that serves this HTML (before the earth.js include):
+       <?php if (!empty($_SESSION['user_country'])): ?>
+         <script>window.currentUserCountry = "<?php echo htmlspecialchars($_SESSION['user_country']); ?>";</script>
+       <?php endif; ?>
+       Then open the page; the globe will auto-highlight that ISO code if present in countries_polygons.json.
+  -->
+
+</body>
+</html>
